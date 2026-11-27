@@ -6,7 +6,16 @@ over MSP and print the frames.
 
 | Sniffer | MSP command | Firmware | What it captures |
 | --- | --- | --- | --- |
-| `fbus` | `MSP2_WING_FBUS_SNIFFER` (0x5F3C) | [wingflight-firmware#290](https://github.com/WingFlight/wingflight-firmware/pull/290) | Frames between the radio and the devices on the FBUS master line |
+| `fbus` | `MSP2_WING_FBUS_SNIFFER` (0x5F3C) | [wingflight-firmware#290](https://github.com/WingFlight/wingflight-firmware/pull/290), `USE_FBUS_SNIFFER` | Frames between the radio and the devices on the FBUS master line |
+| `crsf` | `MSP2_WING_CRSF_SNIFFER` (0x5F3D) | `USE_CRSF_SNIFFER` | Frames received on the CRSF sensors port |
+
+**The sniffers are developer options**, not in release firmware: build it with them, e.g.
+
+```text
+make TARGET=STM32F7X2 OPTIONS="USE_FBUS_SNIFFER USE_CRSF_SNIFFER"
+```
+
+A firmware without one answers its command as unsupported, and the tool says so.
 
 ## Use
 
@@ -18,6 +27,8 @@ python sniff.py fbus                        first flight controller found, until
 python sniff.py fbus --port COM31 --seconds 30 --out capture.txt
 python sniff.py fbus --all                  also telemetry frames and their polls
 python sniff.py fbus --json                 one JSON object per frame, for scripts
+python sniff.py crsf --type 0x08            CRSF battery frames only
+python sniff.py crsf --bad-crc              also frames with a bad CRC
 ```
 
 The firmware stops capturing 5 s after the last poll, and when the tool exits, so nothing
@@ -56,10 +67,31 @@ telemetry, which is about one frame every 6 ms per direction and fills the contr
 The radio repeats a request until it is answered, so an unanswered read shows several
 times.
 
+## The CRSF sniffer
+
+One line per frame the CRSF sensors port received: time, the address byte, the frame
+type, what became of it, and the readable values of battery, GPS, cell and RPM frames
+(the payload in hex for the others):
+
+```text
+   0.000 addr=C8 BATTERY     ok              12.6V 3.4A 1500mAh 80%
+   0.051 addr=C8 GPS         SKIPPED         -33.865143,151.209900 0.0km/h 0.0deg 12m 9sats
+```
+
+| State | Meaning |
+| --- | --- |
+| `ok` | CRC fine, decoded by the sensor driver |
+| `SKIPPED` | CRC fine, but lost: the driver holds one frame between its receive interrupt and its task, and had not taken the previous one yet |
+| `BAD CRC` | Only with `--bad-crc` |
+
+The controller keeps 768 bytes of frames (about 30 sensor frames) between polls; frames
+that do not fit are reported as dropped.
+
 ## Adding a sniffer
 
-1. In the firmware: a capture behind its own MSP command, off until polled and stopping
-   on its own when the polls stop (see `drivers/fbus_sniffer.c`).
+1. In the firmware: a capture behind its own MSP command and its own `USE_..._SNIFFER`
+   option, off until polled and stopping on its own when the polls stop (see
+   `drivers/fbus_sniffer.c`, `drivers/crsf_sniffer.c`).
 2. Here: a module in `sniffers/` with `NAME`, `COMMAND`, `add_arguments()`,
    `request_payload()`, `parse_reply()` and `format_frame()` (see `sniffers/fbus.py`), added to
    `SNIFFERS` in `sniffers/__init__.py`. `sniff.py` then offers it as a subcommand.
