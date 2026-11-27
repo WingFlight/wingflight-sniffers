@@ -6,8 +6,8 @@ over MSP and print the frames.
 
 | Sniffer | MSP command | Firmware | What it captures |
 | --- | --- | --- | --- |
-| `fbus` | `MSP2_WING_FBUS_SNIFFER` (0x5F3C) | [wingflight-firmware#290](https://github.com/WingFlight/wingflight-firmware/pull/290), `USE_FBUS_SNIFFER` | Frames between the radio and the devices on the FBUS master line |
-| `crsf` | `MSP2_WING_CRSF_SNIFFER` (0x5F3D) | `USE_CRSF_SNIFFER` | Frames received on the CRSF sensors port |
+| `fbus` | `MSP2_WING_FBUS_SNIFFER` (0x5F3C) | `USE_FBUS_SNIFFER` ([#290](https://github.com/WingFlight/wingflight-firmware/pull/290)) | Frames between the radio and the devices on the FBUS master line |
+| `crsf` | `MSP2_WING_CRSF_SNIFFER` (0x5F3D) | `USE_CRSF_SNIFFER` ([#291](https://github.com/WingFlight/wingflight-firmware/pull/291)) | Frames received on the CRSF sensors port |
 
 **The sniffers are developer options**: release and CI firmware does not have them. Build
 a firmware with them, flash it, then use the tools below.
@@ -16,13 +16,13 @@ a firmware with them, flash it, then use the tools below.
 
 In a clone of [wingflight-firmware](https://github.com/WingFlight/wingflight-firmware):
 
-1. **The branch.** Until they are merged, the sniffers are on pull request branches:
-   `feature/crsf-sniffer` has both (it is stacked on `feature/fbus-sniffer`, which has the
-   FBUS one only).
+1. **The source**: `master` has both sniffers since
+   [#290](https://github.com/WingFlight/wingflight-firmware/pull/290) and
+   [#291](https://github.com/WingFlight/wingflight-firmware/pull/291).
 
    ```text
-   git fetch origin
-   git checkout feature/crsf-sniffer
+   git checkout master
+   git pull
    ```
 
 2. **The toolchain**, once: `make arm_sdk_install` downloads the ARM compiler the Makefile
