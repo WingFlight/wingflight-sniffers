@@ -9,13 +9,58 @@ over MSP and print the frames.
 | `fbus` | `MSP2_WING_FBUS_SNIFFER` (0x5F3C) | [wingflight-firmware#290](https://github.com/WingFlight/wingflight-firmware/pull/290), `USE_FBUS_SNIFFER` | Frames between the radio and the devices on the FBUS master line |
 | `crsf` | `MSP2_WING_CRSF_SNIFFER` (0x5F3D) | `USE_CRSF_SNIFFER` | Frames received on the CRSF sensors port |
 
-**The sniffers are developer options**, not in release firmware: build it with them, e.g.
+**The sniffers are developer options**: release and CI firmware does not have them. Build
+a firmware with them, flash it, then use the tools below.
 
-```text
-make TARGET=STM32F7X2 OPTIONS="USE_FBUS_SNIFFER USE_CRSF_SNIFFER"
-```
+## Building a firmware with the sniffers
 
-A firmware without one answers its command as unsupported, and the tool says so.
+In a clone of [wingflight-firmware](https://github.com/WingFlight/wingflight-firmware):
+
+1. **The branch.** Until they are merged, the sniffers are on pull request branches:
+   `feature/crsf-sniffer` has both (it is stacked on `feature/fbus-sniffer`, which has the
+   FBUS one only).
+
+   ```text
+   git fetch origin
+   git checkout feature/crsf-sniffer
+   ```
+
+2. **The toolchain**, once: `make arm_sdk_install` downloads the ARM compiler the Makefile
+   expects into `tools/`. On Windows, build from a MSYS2 or Git Bash shell with `make`.
+
+3. **The target**: the MCU family of the board, one of `STM32F405`, `STM32F411`,
+   `STM32F7X2`, `STM32F745`, `STM32G47X`, `STM32H743`. The Configurator shows it, and so
+   does the board itself: `MSP_BOARD_INFO` reports e.g. `STM32F7X2` for a NEXUS_XR.
+
+4. **Build with the options.** Make does not notice a change of options, so clean first
+   whenever they change:
+
+   ```text
+   make clean TARGET=STM32F7X2
+   make TARGET=STM32F7X2 OPTIONS="USE_FBUS_SNIFFER USE_CRSF_SNIFFER"
+   ```
+
+   `OPTIONS` takes either or both: `USE_FBUS_SNIFFER` needs a board with an FBUS master
+   output, `USE_CRSF_SNIFFER` the CRSF sensors port. Without `TARGET`, `make` builds every
+   target, which takes much longer.
+
+5. **Flash** `obj/wingflight_<version>_<TARGET>.hex` (e.g.
+   `obj/wingflight_4.6.0_STM32F7X2.hex`) with the Configurator's firmware flasher, from a
+   local file, as for any build. The board's own configuration is applied on top as usual.
+
+6. **Check**, after closing the Configurator:
+
+   ```text
+   python sniff.py fbus --seconds 1
+   python sniff.py crsf --seconds 1
+   ```
+
+   A firmware built without a sniffer answers its command as unsupported, and the tool
+   stops with `the FC refused command 0x5F3C (not in this firmware?)` (0x5F3D for CRSF):
+   rebuild with the option.
+
+What the options cost: on STM32F7X2, both together add 1,912 bytes of flash and 1,812 of
+RAM. Without them the firmware is the same size as without the sniffer code at all.
 
 ## Use
 
@@ -74,8 +119,8 @@ type, what became of it, and the readable values of battery, GPS, cell and RPM f
 (the payload in hex for the others):
 
 ```text
-   0.000 addr=C8 BATTERY     ok              12.6V 3.4A 1500mAh 80%
-   0.051 addr=C8 GPS         SKIPPED         -33.865143,151.209900 0.0km/h 0.0deg 12m 9sats
+   0.000 addr=EC CELLS       ok              src 0 cells 4112/4146/4128 mV
+   0.203 addr=EC CELLS       ok              src 0 cells 4112/4146/4128 mV
 ```
 
 | State | Meaning |
